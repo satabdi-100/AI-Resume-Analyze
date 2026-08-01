@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResumeAI — Intelligent Resume Analyzer & Job Recommender</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <!-- ======== LOADING OVERLAY ======== -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner"></div>
+    <div style="font-family:var(--font-display);font-size:1.3rem;font-weight:700;">Analyzing Your Resume</div>
+    <div style="color:var(--text-secondary);font-size:.875rem;margin-top:-8px;">Claude AI is working its magic…</div>
+    <div class="loading-steps" id="loading-steps"></div>
+  </div>
+
+  <!-- ======== TOAST CONTAINER ======== -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ======== BACKDROP ======== -->
+  <div class="sb-backdrop" id="sb-backdrop" onclick="closeSidebar()"></div>
+
+  <!-- ======== ICON STRIP ======== -->
+  <div class="icon-strip" id="icon-strip">
+    <button class="strip-toggle" onclick="toggleSidebar()" title="Open menu">☰</button>
+    <div class="strip-divider"></div>
+    <button class="strip-icon active" data-page="home" onclick="navigate('home')" title="Home"><i class="fa-solid fa-house-user"></i></button>
+    <button class="strip-icon" data-page="analyzer" onclick="navigate('analyzer')" title="Analyze"><i class="fa-solid fa-magnifying-glass"></i></button>
+    <button class="strip-icon" data-page="results" onclick="navigate('results')" title="Results"><i class="fa-solid fa-square-poll-vertical"></i></button>
+    <button class="strip-icon" data-page="history" onclick="navigate('history')" title="History"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+    <div class="strip-divider"></div>
+    <button class="strip-icon" data-page="login" onclick="navigate('login')" title="Login"><i class="fa-solid fa-right-to-bracket"></i></button>
+    <div class="strip-divider"></div>
+    <button class="strip-avatar-btn" id="strip-avatar-btn" onclick="handleStripAvatarClick()" title="Profile">
+      <span id="strip-avatar-initials">?</span>
+    </button>
+  </div>
+
+  <!-- ======== FULL SIDEBAR ======== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-header">
+      <div class="sb-brand">
+        <div class="sb-brand-icon"><i class="fa-solid fa-hexagon-nodes"></i></div>
+        <span class="sb-brand-name">ResumeAI</span>
+      </div>
+      <button class="sb-close" onclick="closeSidebar()">✕</button>
+    </div>
+
+    <div class="sb-profile" id="sb-profile">
+      <!-- Logged-in state -->
+      <div class="sb-profile-card" id="sb-profile-loggedin" style="display:none;">
+        <div class="sb-profile-top">
+          <div class="sb-profile-avatar-wrap">
+            <div class="sb-profile-avatar" id="sb-profile-avatar">?</div>
+            <label class="sb-profile-avatar-edit" for="sb-profile-photo-input" title="Change photo" onclick="event.stopPropagation()">
+              <i class="fa-solid fa-camera"></i>
+            </label>
+            <input type="file" id="sb-profile-photo-input" accept="image/*" style="display:none" onchange="handleProfilePhotoChange(event)" />
+          </div>
+          <div class="sb-profile-info" onclick="navigate('profile');closeSidebar()" title="View full profile">
+            <div class="sb-profile-name" id="sb-profile-name">—</div>
+            <div class="sb-profile-email" id="sb-profile-email">—</div>
+          </div>
+        </div>
+        <div class="sb-profile-badge" id="sb-profile-joined" onclick="navigate('profile');closeSidebar()" style="cursor:pointer;">Member since —</div>
+        <div class="sb-profile-stats" onclick="navigate('profile');closeSidebar()" style="cursor:pointer;">
+          <div class="sb-profile-stat">
+            <div class="sb-profile-stat-num" id="sb-profile-analyses">0</div>
+            <div class="sb-profile-stat-label">Analyses</div>
+          </div>
+          <div class="sb-profile-stat">
+            <div class="sb-profile-stat-num" id="sb-profile-avgscore">—</div>
+            <div class="sb-profile-stat-label">Avg Score</div>
+          </div>
+        </div>
+        <div class="sb-profile-actions">
+          <button class="sb-profile-btn" onclick="navigate('login');closeSidebar()"><i class="fa-solid fa-pen"></i> Edit</button>
+          <button class="sb-profile-btn sb-profile-btn-danger" onclick="doSignOut(); renderSidebarProfile();"><i class="fa-solid fa-right-from-bracket"></i> Sign out</button>
+        </div>
+      </div>
+
+      <!-- Logged-out state -->
+      <div class="sb-profile-guest" id="sb-profile-loggedout">
+        <div class="sb-profile-guest-icon"><i class="fa-solid fa-user"></i></div>
+        <div class="sb-profile-guest-text">Sign in to save your analyses and track your progress</div>
+        <button class="sb-profile-guest-btn" onclick="navigate('login');closeSidebar()">Sign in →</button>
+      </div>
+    </div>
+
+    <nav class="sb-nav">
+      <div class="sb-section-label">Menu</div>
+      <div class="sb-item active" data-page="home" onclick="navigate('home');closeSidebar()"> <span
+          class="sb-icon"><i class="fa-solid fa-house-chimney"></i></span><span>Home</span></div>
+      <div class="sb-item" data-page="analyzer" onclick="navigate('analyzer');closeSidebar()"><span
+          class="sb-icon"><i class="fa-solid fa-magnifying-glass"></i></span><span>Analyze</span></div>
+      <div class="sb-item" data-page="results" onclick="navigate('results');closeSidebar()"> <span
+          class="sb-icon"><i class="fa-solid fa-arrow-trend-up"></i></span><span>Results</span></div>
+      <div class="sb-item" data-page="history" onclick="navigate('history');closeSidebar()"> <span
+          class="sb-icon"><i class="fa-solid fa-arrow-rotate-left"></i></span><span>History</span></div>
+      <div class="sb-divider"></div>
+      <div class="sb-section-label">Account</div>
+      <div class="sb-item" data-page="login" onclick="navigate('login');closeSidebar()"> <span
+          class="sb-icon"><i class="fa-solid fa-arrow-right-to-bracket"></i></span><span>Login</span></div>
+    </nav>
+    <div class="sb-footer">
+      <button class="sb-analyze-btn" onclick="navigate('analyzer');closeSidebar()"><i class="fa-brands fa-affiliatetheme"></i> Analyze Resume</button>
+      <div class="sb-credit">Built by Satabdi · IIUC CSE</div>
+    </div>
+  </aside>
+
+  <!-- ======== MAIN CONTENT ======== -->
+  <div class="main-content">
+
+    <div class="page active" id="page-home">
+      <section class="hero">
+        <div class="hero-bg">
+          <div class="hero-orb orb-1"></div>
+          <div class="hero-orb orb-2"></div>
+          <div class="hero-orb orb-3"></div>
+          <div class="hero-grid"></div>
+        </div>
+        <div class="hero-content">
+          <div class="hero-left">
+            <div class="hero-eyebrow">Powered by AI</div>
+            <h1 class="hero-title">Your Resume,<br><span class="text-gradient">Scored & Optimized</span></h1>
+            <p class="hero-desc">Upload your resume and let AI analyze your skills, match you with the right jobs, boost
+              your ATS score, and give you actionable career insights — in seconds.</p>
+            <div class="hero-actions">
+              <button class="btn-primary" id="cta-analyze"><i class="fa-brands fa-affiliatetheme"></i> Analyze My Resume</button>
+              <button class="btn-secondary" id="cta-demo">▷ Try a Demo</button>
+            </div>
+            <div class="hero-stats">
+              <div class="stat-item">
+                <div class="stat-num text-gradient">6</div>
+                <div class="stat-label">Score Dimensions</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num text-gradient">8+</div>
+                <div class="stat-label">Job Matches</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num text-gradient">ATS</div>
+                <div class="stat-label">Optimized</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num text-gradient">AI</div>
+                <div class="stat-label">Powered</div>
+              </div>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="orb">
+    <div class="ring"></div>
+    <div class="ring ring2"></div>
+
+    <div class="logo">
+        <h2>AI</h2>
+        <p>RESUME</p>
+    </div>
+</div>
+           
+           
+        </div>
+      </section>
+
+      <section class="features-section">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-eyebrow">What ResumeAI Does</div>
+            <h2 class="section-title">Everything You Need to <span class="text-gradient">Land the Job</span></h2>
+            <p class="section-desc">Powered by Claude AI, our analyzer gives you a complete picture of your resume's
+              strengths and exactly what to improve.</p>
+          </div>
+          <div class="features-grid">
+            <div class="feature-card">
+              <div class="feature-icon fi-indigo"><i class="fa-brands fa-think-peaks"></i></div>
+              <div class="feature-title">Smart Score Analysis</div>
+              <div class="feature-desc">Get a comprehensive 0–100 score across 6 dimensions: skills, experience,
+                education, keywords, formatting, and impact.</div>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon fi-cyan">🤖</div>
+              <div class="feature-title">ATS Optimization</div>
+              <div class="feature-desc">Check if your resume passes Applicant Tracking Systems with keyword matching,
+                formatting validation, and readability scoring.</div>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon fi-green"><i class="fa-solid fa-business-time"></i></div>
+              <div class="feature-title">Job Matching</div>
+              <div class="feature-desc">AI finds the top 8 most relevant job titles, companies, salary ranges, and match
+                percentages based on your unique profile.</div>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon fi-amber"><i class="fa-brands fa-wirsindhandwerk"></i></div>
+              <div class="feature-title">Skills Gap Detection</div>
+              <div class="feature-desc">Identify which technical and soft skills you're missing for your target role,
+                with specific recommendations on what to learn next.</div>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon fi-rose"><i class="fa-solid fa-lightbulb"></i></div>
+              <div class="feature-title">Actionable Insights</div>
+              <div class="feature-desc">Receive prioritized improvement suggestions — high, medium, and low priority —
+                so you know exactly where to focus your energy.</div>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon fi-violet"><i class="fa-solid fa-chart-line"></i></div>
+              <div class="feature-title">Analysis History</div>
+              <div class="feature-desc">Track your resume's progress over time. Save unlimited analyses and revisit past
+                results to see how much you've improved.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        style="padding:80px 0;background:var(--bg-surface);border-top:1px solid var(--border-light);border-bottom:1px solid var(--border-light);">
+        <div class="container">
+          <div class="section-header">
+            <div class="section-eyebrow">How It Works</div>
+            <h2 class="section-title">Three Steps to <span class="text-gradient">Career Clarity</span></h2>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:32px;max-width:800px;margin:0 auto;">
+            <div style="text-align:center;padding:28px;">
+              <div
+                style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--indigo),var(--indigo-light));display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 16px;">
+                <i class="fa-solid fa-file"></i></div>
+              <div style="font-family:var(--font-display);font-weight:700;margin-bottom:8px;">Upload Resume</div>
+              <div style="font-size:.875rem;color:var(--text-secondary);">Paste text or upload your PDF, DOCX, or TXT
+                resume file.</div>
+            </div>
+            <div style="text-align:center;padding:28px;">
+              <div
+                style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),#0EA5E9);display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 16px;">
+                <i class="fa-brands fa-think-peaks"></i></div>
+              <div style="font-family:var(--font-display);font-weight:700;margin-bottom:8px;">AI Analyzes</div>
+              <div style="font-size:.875rem;color:var(--text-secondary);">Claude AI reads and evaluates every section of
+                your resume instantly.</div>
+            </div>
+            <div style="text-align:center;padding:28px;">
+              <div
+                style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--emerald),#059669);display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 16px;">
+                <i class="fa-solid fa-square-poll-vertical"></i></div>
+              <div style="font-family:var(--font-display);font-weight:700;margin-bottom:8px;">Get Results</div>
+              <div style="font-size:.875rem;color:var(--text-secondary);">See your score, skills, job matches, and exact
+                improvements to make.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer
+        style="padding:40px 0;text-align:center;color:var(--text-muted);font-size:.8rem;border-top:1px solid var(--border-light);">
+        <div class="sb-brand" style="justify-content:center;margin-bottom:12px;font-size:.95rem;">
+          <div class="sb-brand-icon"><i class="fa-solid fa-hexagon-nodes"></i></div> ResumeAI
+        </div>
+        <p>Built with <i class="fa-regular fa-heart"></i> Satabdi · IIUC CSE</p>
+      </footer>
+    </div>
+
+
+    <!-- PAGE: ANALYZER -->
+    <div class="page" id="page-analyzer">
+      <div class="analyzer-layout">
+        <div class="analyzer-header">
+          <h2><i class="fa-solid fa-hexagon-nodes"></i> Analyze Your Resume</h2>
+          <p>Paste your resume text or upload a file, fill in your goals, and let Claude AI do the rest.</p>
+        </div>
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" id="file-input" accept=".pdf,.doc,.docx,.txt" />
+          <div class="upload-icon"><i class="fa-regular fa-folder-open"></i></div>
+          <div class="upload-title">Drag & drop your resume</div>
+          <div class="upload-subtitle">Supports PDF, DOCX, TXT files — or paste text below</div>
+          <div class="upload-formats">
+            <span class="tag tag-indigo">PDF</span>
+            <span class="tag tag-cyan">DOCX</span>
+            <span class="tag tag-green">TXT</span>
+          </div>
+        </div>
+        <div id="file-info"></div>
+        <div class="or-divider">OR PASTE RESUME TEXT</div>
+        <textarea class="resume-textarea" id="resume-text"
+          placeholder="Paste your full resume content here — include your name, contact info, work experience, education, skills, projects, and certifications…"></textarea>
+        <div style="margin-top:24px;">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label" for="candidate-name">Your Name</label><input
+                class="form-input" id="candidate-name" type="text" placeholder="e.g. Sarah Chen" /></div>
+            <div class="form-group"><label class="form-label" for="target-role">Target Job Role</label><input
+                class="form-input" id="target-role" type="text" placeholder="e.g. Senior Frontend Developer" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="target-industry">Industry</label>
+              <select class="form-select" id="target-industry">
+                <option value="Technology">Technology</option>
+                <option value="Finance">Finance</option>
+                <option value="Healthcare">Healthcare</option>
+                <option value="Education">Education</option>
+                <option value="Marketing">Marketing</option>
+                <option value="Data Science">Data Science</option>
+                <option value="Design">Design / UX</option>
+                <option value="Engineering">Engineering</option>
+                <option value="Consulting">Consulting</option>
+                <option value="Retail">Retail / E-commerce</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="experience-level">Experience Level</label>
+              <select class="form-select" id="experience-level">
+                <option value="Intern">Intern / Fresher</option>
+                <option value="Junior">Junior (0–2 yrs)</option>
+                <option value="Mid-level">Mid-level (2–5 yrs)</option>
+                <option value="Senior">Senior (5–10 yrs)</option>
+                <option value="Lead">Lead / Principal (10+ yrs)</option>
+                <option value="Executive">Executive / C-Level</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Age</label>
+            <input class="form-input" id="age" type="number" placeholder="22">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Education</label>
+            <select class="form-select" id="education">
+              <option value="Bachelor">Bachelor</option>
+              <option value="Master">Master</option>
+              <option value="PhD">PhD</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Skills</label>
+          <input class="form-input" id="skills" type="text" placeholder="Python;JavaScript;React">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Interests</label>
+          <input class="form-input" id="interests" type="text" placeholder="AI;Data Science">
+        </div>
+        <button class="analyze-btn" id="analyze-btn"><span><i class="fa-solid fa-hexagon-nodes"></i></span> Analyze with Claude AI</button>
+        <div style="text-align:center;margin-top:14px;font-size:.78rem;color:var(--text-muted);"><i class="fa-solid fa-spinner"></i> Your resume is
+          processed securely. Nothing is stored on our servers.</div>
+      </div>
+    </div>
+
+
+    <!-- PAGE: RESULTS -->
+    <div class="page" id="page-results">
+      <div class="results-layout">
+        <div class="results-header">
+          <div class="results-header-left">
+            <h2 id="res-name">Resume Analysis</h2>
+            <p id="res-role">—</p>
+          </div>
+          <div class="results-actions">
+            <button class="btn-secondary" style="padding:9px 16px;font-size:.85rem;" id="new-analysis-btn">+ New
+              Analysis</button>
+            <button class="btn-secondary" style="padding:9px 16px;font-size:.85rem;" id="export-btn">↓ Export</button>
+          </div>
+        </div>
+        <div class="score-overview">
+          <div class="score-main-card">
+            <div class="score-ring-wrap">
+              <svg id="main-ring" width="150" height="150" xmlns="http://www.w3.org/2000/svg"
+                style="transform:rotate(-90deg);"></svg>
+              <div class="score-center-text">
+                <div class="score-big" id="score-num">—</div>
+                <div class="score-label">/ 100</div>
+              </div>
+            </div>
+            <div class="score-grade" id="score-grade">—</div>
+            <div class="score-verdict" id="score-verdict">—</div>
+            <div style="margin-top:14px;font-size:.75rem;color:var(--text-muted);" id="res-date"></div>
+          </div>
+          <div class="score-sub-grid">
+            <div class="score-sub-card" id="ss-skills">
+              <div class="ssc-label">Skills</div>
+              <div class="ssc-value">—</div>
+              <div class="ssc-bar">
+                <div class="ssc-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="score-sub-card" id="ss-experience">
+              <div class="ssc-label">Experience</div>
+              <div class="ssc-value">—</div>
+              <div class="ssc-bar">
+                <div class="ssc-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="score-sub-card" id="ss-education">
+              <div class="ssc-label">Education</div>
+              <div class="ssc-value">—</div>
+              <div class="ssc-bar">
+                <div class="ssc-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="score-sub-card" id="ss-keywords">
+              <div class="ssc-label">Keywords</div>
+              <div class="ssc-value">—</div>
+              <div class="ssc-bar">
+                <div class="ssc-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="score-sub-card" id="ss-formatting">
+              <div class="ssc-label">Formatting</div>
+              <div class="ssc-value">—</div>
+              <div class="ssc-bar">
+                <div class="ssc-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="score-sub-card" id="ss-impact">
+              <div class="ssc-label">Impact</div>
+              <div class="ssc-value">—</div>
+              <div class="ssc-bar">
+                <div class="ssc-fill" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="results-tabs">
+          <button class="tab-btn active" data-tab="skills"><i class="fa-brands fa-wirsindhandwerk"></i> Skills</button>
+          <button class="tab-btn" data-tab="insights"><i class="fa-solid fa-infinity"></i> Insights</button>
+          <button class="tab-btn" data-tab="jobs"><i class="fa-solid fa-briefcase"></i> Jobs</button>
+          <button class="tab-btn" data-tab="ats"><i class="fa-brands fa-atlassian"></i>ATS</button>
+        </div>
+        <div class="tab-panel active" id="panel-skills">
+          <div class="skills-grid">
+            <div>
+              <div class="skills-section-title"><i class="fa-solid fa-rocket"></i> Technical Skills</div>
+              <div id="tech-skills-list"></div>
+            </div>
+            <div>
+              <div class="skills-section-title"><i class="fa-solid fa-brain"></i> Soft Skills</div>
+              <div class="skills-tags" id="soft-skills-tags" style="margin-bottom:24px;"></div>
+              <div class="skills-section-title">⚠ Skills to Develop</div>
+              <div class="skills-tags" id="missing-skills-tags"></div>
+            </div>
+          </div>
+          <div style="margin-top:28px;">
+            <div class="skills-section-title"><i class="fa-solid fa-key"></i> Keywords Found</div>
+            <div id="kw-found" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;"></div>
+            <div class="skills-section-title"><i class="fa-brands fa-algolia"></i> Keywords to Add</div>
+            <div id="kw-missing" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+        </div>
+        <div class="tab-panel" id="panel-insights">
+          <div class="skills-section-title" style="margin-bottom:12px;"><i class="fa-brands fa-superpowers"></i> Strengths</div>
+          <div class="insight-cards" id="strengths-list"></div>
+          <div class="skills-section-title" style="margin:24px 0 12px;"><i class="fa-solid fa-arrow-up-right-dots"></i> Areas to Improve</div>
+          <div class="insight-cards" id="weaknesses-list"></div>
+          <div class="skills-section-title" style="margin:24px 0 12px;"><i class="fa-solid fa-list"></i> Action Items</div>
+          <ul class="suggestion-list" id="improvements-list"></ul>
+        </div>
+        <div class="tab-panel" id="panel-jobs">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+            <div class="skills-section-title" style="margin:0;"><i class="fa-solid fa-thumbtack"></i> Recommended Job Matches</div><span
+              class="tag tag-cyan">Ranked by AI Match Score</span>
+          </div>
+          <div class="jobs-grid" id="jobs-list"></div>
+        </div>
+        <div class="tab-panel" id="panel-ats">
+          <div class="ats-header-row">
+            <div>
+              <div class="skills-section-title" style="margin:0 0 4px;">ATS Compatibility Score</div>
+              <div style="font-size:.85rem;color:var(--text-secondary);">How well your resume passes automated screening
+                systems</div>
+            </div>
+            <div class="ats-score-badge">
+              <div>
+                <div
+                  style="font-size:.72rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em;">
+                  ATS Score</div>
+                <div class="ats-score-num" id="ats-score-val">—</div>
+              </div><span style="font-size:1.5rem;"><i class="fa-brands fa-skyatlas"></i></span>
+            </div>
+          </div>
+          <div class="ats-checks" id="ats-checks"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="page" id="page-history">
+      <div class="history-layout">
+        <div class="history-header">
+          <h2><i class="fa-solid fa-file-invoice"></i> Analysis History</h2>
+          <p>All your past resume analyses, saved locally in your browser.</p>
+        </div>
+        <div id="history-list"></div>
+      </div>
+    </div>
+
+
+    <!-- PAGE: PROFILE DASHBOARD -->
+    <div class="page" id="page-profile">
+      <div class="profile-dash-layout">
+
+        <div class="profile-dash-header">
+          <div class="profile-dash-avatar-wrap">
+            <div class="profile-dash-avatar" id="pd-avatar">?</div>
+            <label class="profile-dash-avatar-edit" for="pd-photo-input" title="Change photo">
+              <i class="fa-solid fa-camera"></i>
+            </label>
+            <input type="file" id="pd-photo-input" accept="image/*" style="display:none" onchange="handleProfilePhotoChange(event)" />
+          </div>
+          <div class="profile-dash-info">
+            <h2 id="pd-name">—</h2>
+            <p id="pd-email">—</p>
+            <div class="profile-dash-badge" id="pd-joined">Member since —</div>
+          </div>
+          <button class="btn-secondary" onclick="navigate('login')"><i class="fa-solid fa-pen"></i> Edit Account</button>
+        </div>
+
+        <div class="profile-dash-stats">
+          <div class="profile-dash-stat-card">
+            <div class="profile-dash-stat-icon"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="profile-dash-stat-num" id="pd-analyses">0</div>
+            <div class="profile-dash-stat-label">Analyses Done</div>
+          </div>
+          <div class="profile-dash-stat-card">
+            <div class="profile-dash-stat-icon"><i class="fa-solid fa-chart-line"></i></div>
+            <div class="profile-dash-stat-num" id="pd-avgscore">—</div>
+            <div class="profile-dash-stat-label">Avg Resume Score</div>
+          </div>
+          <div class="profile-dash-stat-card">
+            <div class="profile-dash-stat-icon"><i class="fa-solid fa-bullseye"></i></div>
+            <div class="profile-dash-stat-num" id="pd-topmatch">—</div>
+            <div class="profile-dash-stat-label">Top Job Match</div>
+          </div>
+        </div>
+
+        <div class="profile-dash-section">
+          <div class="skills-section-title" style="margin-bottom:16px;">🛠 Your Skills</div>
+          <div class="skills-tags" id="pd-skills-tags"></div>
+        </div>
+
+        <div class="profile-dash-section">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <div class="skills-section-title" style="margin:0;"> <i class="fa-solid fa-thumbtack"></i>Recommended Jobs For You</div>
+            <span class="tag tag-cyan">Based on your latest analysis</span>
+          </div>
+          <div class="jobs-grid" id="pd-jobs-list"></div>
+        </div>
+
+        <div class="profile-dash-section">
+          <div class="skills-section-title" style="margin-bottom:16px;"><i class="fa-solid fa-file"></i> Your Resume Analyses</div>
+          <div id="pd-history-list"></div>
+        </div>
+
+      </div>
+    </div>
+
+
+    <!-- PAGE: LOGIN -->
+    <div class="page" id="page-login">
+      <div class="login-layout">
+        <div class="login-orb login-orb-1"></div>
+        <div class="login-orb login-orb-2"></div>
+        <div class="login-grid"></div>
+        <div class="login-card">
+          <div class="login-card-bar"></div>
+
+          <!-- AUTH SECTION -->
+          <div id="auth-wrap">
+            <div class="login-brand">
+              <div class="sb-brand-icon"><i class="fa-solid fa-hexagon-nodes"></i></div>
+              <span class="sb-brand-name"
+                style="font-family:var(--font-display);font-weight:800;font-size:1.05rem;">ResumeAI</span>
+            </div>
+            <div class="login-tabs">
+              <button class="login-tab active" id="tab-si" onclick="authSwitchTab('signin')">Sign in</button>
+              <button class="login-tab" id="tab-su" onclick="authSwitchTab('signup')">Create account</button>
+            </div>
+            <div class="login-err" id="auth-err"></div>
+
+            <!-- SIGN IN FORM -->
+            <div class="login-form" id="form-signin">
+              <div class="login-field">
+                <label class="login-label" for="si-email">Email address</label>
+                <input class="login-input" id="si-email" type="email" placeholder="you@example.com" />
+              </div>
+              <div class="login-field">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <label class="login-label" for="si-pass" style="margin:0;">Password</label>
+                  <span class="login-forgot">Forgot password?</span>
+                </div>
+                <input class="login-input" id="si-pass" type="password" placeholder="••••••••" />
+              </div>
+              <button class="login-submit" onclick="doSignIn()">Sign in →</button>
+              <div class="login-divider"><span></span>or continue with<span></span></div>
+              <div class="login-social">
+                <button class="login-social-btn">G&nbsp; Google</button>
+                <button class="login-social-btn">◈&nbsp; GitHub</button>
+              </div>
+              <p class="login-switch">No account? <a onclick="authSwitchTab('signup')">Create one free →</a></p>
+            </div>
+
+            <!-- SIGN UP FORM -->
+            <div class="login-form" id="form-signup" style="display:none;">
+              <div class="login-field">
+                <label class="login-label" for="su-name">Full name</label>
+                <input class="login-input" id="su-name" type="text" placeholder="e.g. Satabdi Roy" />
+              </div>
+              <div class="login-field">
+                <label class="login-label" for="su-email">Email address</label>
+                <input class="login-input" id="su-email" type="email" placeholder="you@example.com" />
+              </div>
+              <div class="login-field">
+                <label class="login-label" for="su-pass">Password</label>
+                <input class="login-input" id="su-pass" type="password" placeholder="At least 8 characters" />
+              </div>
+              <button class="login-submit" onclick="doSignUp()">Create account ✦</button>
+              <div class="login-divider"><span></span>or continue with<span></span></div>
+              <div class="login-social">
+                <button class="login-social-btn">G&nbsp; Google</button>
+                <button class="login-social-btn">◈&nbsp; GitHub</button>
+              </div>
+              <p class="login-switch">Already have an account? <a onclick="authSwitchTab('signin')">Sign in →</a></p>
+            </div>
+          </div>
+
+          <!-- WELCOME SCREEN -->
+          <div class="welcome-wrap" id="welcome-wrap">
+            <div class="welcome-avatar-ring">
+              <div class="welcome-avatar-inner" id="w-initials">?</div>
+            </div>
+            <div class="welcome-badge" id="w-badge">Signed in ✦</div>
+            <div class="welcome-name" id="w-name">Welcome!</div>
+            <p class="welcome-sub" id="w-sub">You're all set. Analyze your resume and land your dream job.</p>
+            <div class="welcome-stats">
+              <div class="welcome-stat">
+                <div class="welcome-stat-num">6</div>
+                <div class="welcome-stat-label">Dimensions</div>
+              </div>
+              <div class="welcome-stat">
+                <div class="welcome-stat-num">8+</div>
+                <div class="welcome-stat-label">Job Matches</div>
+              </div>
+              <div class="welcome-stat">
+                <div class="welcome-stat-num">AI</div>
+                <div class="welcome-stat-label">Powered</div>
+              </div>
+            </div>
+            <button class="login-submit" style="margin-top:8px;" onclick="navigate('analyzer')"><i class="fa-solid fa-hexagon-nodes"></i> Analyze My
+              Resume</button>
+            <button class="welcome-signout" onclick="doSignOut()">Sign out</button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======== FILE-PARSING LIBRARIES (added to actually read PDF/DOCX content) ======== -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    // Point pdf.js at its worker script (required, otherwise pdf.js throws/fails silently)
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+
+  <script src="app.js"></script>
+
+</body>
+
+</html>
